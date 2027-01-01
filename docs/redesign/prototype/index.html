@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Редизайн калькулятора зарплаты</title>
+<meta name="claude:search" content="Интерактивный прототип редизайна латвийского калькулятора зарплаты (брутто и нетто): вариант «Карточки и ползунок» в белом, сером и синем и десять вариантов блока «Особые условия». Правила 2025–2027 годов, три языка, вид для компьютера и телефона.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/variants.css">
+</head>
+<body>
+<header class="shell">
+  <button type="button" class="shell__brand" id="nav-overview" aria-current="page">Подход и варианты</button>
+  <div class="shell__nav">
+    <button type="button" class="shell__btn" id="nav-prev" aria-label="Предыдущий вариант">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+    </button>
+    <label class="sr" for="variant-select">Вариант дизайна</label>
+    <select id="variant-select" class="shell__select"></select>
+    <button type="button" class="shell__btn" id="nav-next" aria-label="Следующий вариант">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
+  </div>
+  <div class="shell__device" role="group" aria-label="Ширина просмотра">
+    <button type="button" class="shell__tog" data-device="desktop" aria-pressed="true">Компьютер</button>
+    <button type="button" class="shell__tog" data-device="phone" aria-pressed="false">Телефон</button>
+  </div>
+</header>
+
+<main>
+  <section id="overview" class="ov">
+    <div class="ov__intro">
+      <h1>Редизайн калькулятора зарплаты</h1>
+      <p class="ov__lede">Вариант «Карточки и ползунок», доработанный по замечаниям, и десять вариантов блока «Особые условия». Всё остальное на странице во всех десяти одинаковое. Расчёт идёт по правилам 2025, 2026 и 2027 годов на трёх языках.</p>
+      <a class="ov__cta" href="#v01">Открыть первый вариант</a>
+    </div>
+
+    <h2>Что изменено в основе</h2>
+    <ul class="ov__facts">
+      <li><strong>Год расчёта.</strong> Внизу формы вернулся блок «Aprēķins veikts» (в русской версии «Год расчёта») с переключателем года. Под ним справка о налоговой среде года: минимальная зарплата, необлагаемый минимум и средняя зарплата.</li>
+      <li><strong>Период.</strong> Переключатель «В месяц / В год» стоит внутри поля суммы, справа от числа.</li>
+      <li><strong>Результат.</strong> В карточке появились заголовок «Результат (2027)» и фраза «Расчёт для месячной брутто зарплаты (2027). Налоговая книжка подана работодателю». Иждивенцы и статус добавляются в неё так же, как в текущем приложении. Фраза стоит под суммой, чтобы число осталось ближе к полю ввода.</li>
+      <li><strong>Быстрые суммы.</strong> Вместо пяти чипов осталось два: минимальная и средняя зарплата. Обе суммы заданы в брутто. В режиме «нетто → брутто» чип подставляет в поле соответствующее им нетто.</li>
+      <li><strong>Копирование.</strong> Значок у главной суммы и у общих расходов работодателя, отдельная кнопка «Скопировать расчёт».</li>
+    </ul>
+
+    <h2>Чипы или метки на ползунке</h2>
+    <p class="ov__text">Рекомендую оставить два чипа. Оба режима можно сравнить переключателем «Быстрые суммы в прототипе» над калькулятором.</p>
+    <ul class="ov__facts">
+      <li><strong>Почему чипы.</strong> На телефоне шириной 390 px метки минимальной (820 €) и средней (1926 €) зарплаты стоят в 35 px друг от друга на шкале от 0 до 8000 €. Подписи приходится сокращать до «мин.» и «сред.», суммы рядом с ними не помещаются, а зоны нажатия получаются шириной 40 и 47 px вплотную друг к другу. Чип показывает название и сумму, и по нему легко попасть.</li>
+      <li><strong>Что дают метки.</strong> Блок суммы становится на 56 px ниже, и видно, где введённая зарплата стоит относительно минимальной и средней.</li>
+      <li><strong>Когда выбор неверен.</strong> Если сделать шкалу ползунка неравномерной и отдать суммам до 3000 € большую часть длины, метки разойдутся и вариант с ними станет удобным.</li>
+    </ul>
+
+    <h2>Средняя зарплата: данные</h2>
+    <div class="ov__table-wrap">
+      <table class="ov__table">
+        <thead><tr><th scope="col">Период</th><th scope="col">Средняя брутто зарплата в месяц</th><th scope="col">Где используется</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">2024 год</th><td>1685 €</td><td>Только для справки</td></tr>
+          <tr><th scope="row">2025 год</th><td>1815 €</td><td>Расчёт за 2025 год</td></tr>
+          <tr><th scope="row">III квартал 2026 года</th><td>1926 €</td><td>Расчёт за 2026 и 2027 годы</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ov__note">Источник: Центральное статистическое управление Латвии, зарплата за полную ставку. Цифра за 2025 год опубликована 03.03.2026, за III квартал 2026 года 03.12.2026. Годовой цифры за 2026 год ещё нет, а данных за 2027 год быть не может, поэтому для этих лет взят последний опубликованный квартал. Медианная зарплата в III квартале 2026 года составила 1561 €.
+      <a href="https://stat.gov.lv/lv/statistikas-temas/darbs/alga/preses-relizes/33502-darba-samaksas-parmainas-2026-gada-3-ceturksni" target="_blank" rel="noopener">III квартал 2026 года</a>,
+      <a href="https://lvportals.lv/dienaskartiba/386819-2025-gada-videjais-atalgojums-pirms-nodoklu-nomaksas-1815-eiro-2026" target="_blank" rel="noopener">2025 год</a>,
+      <a href="https://lvportals.lv/dienaskartiba/373319-2024-gada-videja-alga-pirms-nodoklu-nomaksas-1685-eiro-menesi-2025" target="_blank" rel="noopener">2024 год</a>.</p>
+
+    <h2>Где нужны значки копирования</h2>
+    <div class="ov__table-wrap">
+      <table class="ov__table">
+        <thead><tr><th scope="col">Что копируют</th><th scope="col">Зачем</th><th scope="col">В прототипе</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Главная сумма: нетто или брутто</th><td>Самый частый случай: вставить в переписку, предложение о работе, таблицу бюджета</td><td>Значок рядом с числом</td></tr>
+          <tr><th scope="row">Общие расходы работодателя</th><td>Работодателю и бухгалтеру для бюджета ставки</td><td>Значок в строке</td></tr>
+          <tr><th scope="row">Весь расчёт текстом</th><td>Отправить в мессенджер или письмо одной вставкой</td><td>Кнопка «Скопировать расчёт»</td></tr>
+          <tr><th scope="row">Ссылка на расчёт</th><td>Открыть тот же расчёт на другом устройстве или у другого человека</td><td>Кнопка «Скопировать ссылку»</td></tr>
+          <tr><th scope="row">Налоги и льготы по отдельности</th><td>Нужны редко и уже входят в «Скопировать расчёт»</td><td>Без значка, чтобы не перегружать строки</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ov__note">Сумма копируется числом с запятой и без знака валюты (1145,51), чтобы она вставлялась в таблицу как число.</p>
+
+    <h2>Десять вариантов блока «Особые условия»</h2>
+    <p class="ov__text">Приёмы подбирались с помощью ui-ux-pro-max. В его базе нашлись общие правила для форм: видимые подписи, контраст текста, кнопки от 44 px, видимый фокус. Рекомендаций именно для выбора из нескольких вариантов в базе не нашлось, поэтому сами десять решений мои.</p>
+    <div class="gallery" id="gallery"></div>
+
+    <h2>Рекомендация</h2>
+    <p class="ov__text">Вариант 01 «Строки с переключателем». Он повторяет приём строки «Налоговая книжка», которая стоит прямо над блоком, включается одним касанием, а выбранное видно без раскрытия.</p>
+    <ul class="ov__facts">
+      <li><strong>Когда выбор неверен.</strong> Если форма на телефоне должна быть как можно короче, подходит вариант 06 «Одна строка и окно»: 63 px против 318 px.</li>
+      <li><strong>Что можно перенести.</strong> Суммы из варианта 10 («+39,27 € к нетто») можно показывать в строках варианта 01 вместо текста о ставке и льготе.</li>
+    </ul>
+    <div class="ov__table-wrap">
+      <table class="ov__table">
+        <caption>Высота блока на телефоне шириной 390 px. «Выбрано всё» значит пенсия по возрасту, 2 группа инвалидности и статус, вместе с пояснением о необлагаемом минимуме пенсионера.</caption>
+        <thead><tr><th scope="col">Вариант</th><th scope="col">Ничего не выбрано, px</th><th scope="col">Выбрано всё, px</th><th scope="col">Касаний до выбора</th></tr></thead>
+        <tbody>
+          <tr class="is-pick"><th scope="row">01 · Строки с переключателем</th><td>318</td><td>534</td><td>1</td></tr>
+          <tr><th scope="row">02 · Карточки выбора</th><td>599</td><td>668</td><td>1</td></tr>
+          <tr><th scope="row">03 · Чипы</th><td>326</td><td>417</td><td>1</td></tr>
+          <tr><th scope="row">04 · Выпадающие списки</th><td>289</td><td>358</td><td>2</td></tr>
+          <tr><th scope="row">05 · Вопросы</th><td>420</td><td>576</td><td>1</td></tr>
+          <tr><th scope="row">06 · Одна строка и окно</th><td>63</td><td>187</td><td>3</td></tr>
+          <tr><th scope="row">07 · Вкладки</th><td>358</td><td>408</td><td>1–2</td></tr>
+          <tr><th scope="row">08 · Аккордеон</th><td>254</td><td>322</td><td>2</td></tr>
+          <tr><th scope="row">09 · Добавляемые условия</th><td>168</td><td>565</td><td>1</td></tr>
+          <tr><th scope="row">10 · Список с эффектом в евро</th><td>502</td><td>571</td><td>1</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>2027 год в калькуляторе</h2>
+    <div class="ov__table-wrap">
+      <table class="ov__table">
+        <thead><tr><th scope="col">Параметр</th><th scope="col">2026</th><th scope="col">2027</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Минимальная зарплата</th><td>780 €</td><td><strong>820 €</strong></td></tr>
+          <tr><th scope="row">Необлагаемый минимум в месяц</th><td>550 €</td><td><strong>570 €</strong></td></tr>
+          <tr><th scope="row">Подоходный налог</th><td colspan="2">25,5 % до 105 300 € в год, 33 % выше, ещё 3 % выше 200 000 €</td></tr>
+          <tr><th scope="row">Социальный налог</th><td colspan="2">34,09 %: 10,5 % работник и 23,59 % работодатель</td></tr>
+          <tr><th scope="row">Льгота за иждивенца</th><td colspan="2">250 € в месяц</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ov__note">Источник: Министерство финансов, «Izmaiņas nodokļu un finanšu jomā, sākot ar 2027. gadu», опубликовано 23.12.2026. Ставки для пенсионеров, пошлина риска и льготы за инвалидность и статус репрессированного в этой таблице не перечислены; они перенесены из 2026 года, так как министерство называет только два изменения в налогах на зарплату.</p>
+  </section>
+
+  <section id="variant-view" hidden>
+    <p class="vinfo" id="variant-info"></p>
+    <div class="vopts">
+      <span id="quick-label">Быстрые суммы в прототипе</span>
+      <div class="vopts__seg" role="group" aria-labelledby="quick-label">
+        <button type="button" class="shell__tog" data-quick="chips" aria-pressed="true">Два чипа</button>
+        <button type="button" class="shell__tog" data-quick="marks" aria-pressed="false">Метки на ползунке</button>
+      </div>
+    </div>
+    <div class="device" id="device"><div class="stage" id="stage"></div></div>
+  </section>
+</main>
+
+<script src="js/tax.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/parts.js"></script>
+<script src="js/variants.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

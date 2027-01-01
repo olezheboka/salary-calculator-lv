@@ -1,0 +1,153 @@
+/* Classic variants. One palette for all three: white, grey and a single blue accent.
+   Shared tokens and blocks first (.cl), then each variant's own layout (.c1, .c2, .c3). */
+.cl {
+  --bg: #f3f4f6; --surface: #ffffff; --surface-2: #f1f3f6; --ink: #111827; --ink-2: #5a6473; --line: #e1e5ea;
+  --accent: #2563eb; --accent-ink: #1d4ed8; --on-accent: #ffffff; --tint: #eff4ff;
+  --c-net: #2563eb; --c-iin: #8fb0f3; --c-vsaoi: #aeb8c6;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --radius: 24px; --radius-s: 12px;
+  --seg-bg: #eceff3; --seg-on-bg: #ffffff; --seg-on-ink: #111827;
+  --mini-bg: #ffffff; --mini-ink: #111827;
+  --shadow: 0 1px 2px rgb(17 24 39 / 0.04), 0 12px 32px rgb(17 24 39 / 0.06);
+}
+.cl .h { font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.cl .seg__btn[aria-pressed='true'] { box-shadow: 0 1px 2px rgb(17 24 39 / 0.12); }
+.cl .delta { padding: 4px 10px; border-radius: 999px; background: var(--tint); color: var(--accent-ink); }
+.cl .note { background: var(--tint); color: var(--ink); }
+.cl .note svg { color: var(--accent); }
+.cl .btn--share { border-color: transparent; background: var(--tint); color: var(--accent-ink); }
+.cl .btn--share:hover { background: #e0eaff; }
+.cl .mini { border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgb(17 24 39 / 0.08); }
+.cl .main__val { letter-spacing: -0.03em; }
+.cl .source { text-align: center; }
+.cl .legend__item { gap: 8px; }
+.cl .legend__pct { min-width: 46px; }
+.cl .legend__val { min-width: 76px; }
+
+.cl__result, .cl__card { display: grid; gap: 16px; align-content: start; min-width: 0; padding: 20px; background: var(--surface); border-radius: 20px; }
+.cl__card { gap: 18px; border-radius: var(--radius); box-shadow: var(--shadow); }
+.cl__line { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.cl__amt { display: grid; gap: 8px; }
+.cl__amt-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cl__amt-top .field__label { min-width: 0; }
+.cl__amt-top .seg { flex: none; }
+.cl__amt .money { padding: 0 18px; background: var(--surface-2); border-color: transparent; border-radius: 16px; }
+.cl__amt .money:focus-within { background: var(--surface); }
+.cl__amt .money__input { min-height: 72px; font-size: clamp(30px, 9cqi, 44px); }
+.cl__tile { min-width: 0; padding: 16px; background: var(--surface-2); border-radius: 16px; }
+.cl__tile .stepper { background: var(--surface); }
+.cl__tile--adv { padding-block: 4px; }
+.cl__tile--adv .adv, .cl__group .adv { border-top: 0; }
+.cl__env { display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: 16px; }
+.cl__env-title { font-size: 14px; font-weight: 700; }
+.cl__reliefs { display: grid; gap: 10px; padding: 14px; background: var(--surface-2); border-radius: 12px; }
+.cl__lab { display: grid; gap: 6px; min-width: 0; }
+.cl__lab-t { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.cl__lab .seg { display: flex; }
+.cl__lab .seg__btn { flex: 1 1 0; min-width: 0; padding-inline: 6px; }
+.cl__group { background: var(--surface); border-radius: 16px; }
+.cl__group-row { padding: 12px 16px; }
+.cl__group-row + .cl__group-row { border-top: 1px solid var(--line); }
+.cl__group-row:has(.adv) { padding-block: 2px; }
+
+/* On a phone the quick amounts are one row that scrolls sideways, so the answer stays close to the field */
+@container stage (max-width: 899px) {
+  .cl .chips { flex-wrap: nowrap; overflow-x: auto; margin: -4px; padding: 4px; scrollbar-width: none; }
+  .cl .chips::-webkit-scrollbar { display: none; }
+  .cl .chip { flex: none; }
+}
+
+/* A field with the label inside, used by variants 02 and 03 */
+.c2 .field--amount, .sfield .field--amount { gap: 0; padding: 10px 16px 6px; border-radius: 16px; }
+.c2 .field--amount .field__label, .sfield .field__label { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.c2 .field--amount .money, .sfield .money { padding: 0; border: 0; background: transparent; }
+.c2 .field--amount .money:focus-within, .sfield .money:focus-within { outline: 0; }
+.c2 .field--amount:focus-within, .sfield .field--amount:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.c2 .field--amount .money__input, .sfield .money__input { min-height: 48px; font-size: 30px; }
+.c2 .field--amount .hint--min, .sfield .hint--min { padding-bottom: 6px; }
+
+/* Numbered calculation steps */
+.steps { list-style: none; padding: 0; counter-reset: st; display: grid; }
+.steps__i { counter-increment: st; position: relative; display: grid; gap: 8px; padding: 13px 0 13px 40px; border-bottom: 1px solid var(--line); }
+.steps__i::before { content: counter(st); position: absolute; left: 0; top: 10px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.steps .row { font-size: 15px; }
+.steps__sub { font-size: 15px; color: var(--ink-2); }
+.steps__i .rows--reliefs .row { font-size: 14px; }
+.steps__i--total { border-bottom: 0; }
+.steps__i--total::before { background: var(--accent); color: var(--on-accent); }
+.steps__i--total .row { font-size: 16px; font-weight: 700; }
+.steps__i--total .row__label { color: var(--ink); }
+
+/* 01 · The current layout with targeted fixes */
+.c1__top { display: flex; justify-content: flex-end; }
+.c1__head { display: grid; gap: 6px; padding: 0 0 6px; text-align: center; }
+.c1__title { font-size: clamp(28px, 7.2cqi, 44px); line-height: 1.1; font-weight: 800; letter-spacing: -0.025em; }
+.c1__sub { font-size: 16px; color: var(--ink-2); }
+.c1__box { padding: 16px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
+.c1__pane { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.c1 .cl__result { border: 1px solid var(--line); }
+.c1 .split__main .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.c1 .split__main .legend__item { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.c1 .split__main .legend__label { color: var(--ink-2); }
+.c1 .split__main .legend__pct { min-width: 0; color: var(--ink); font-weight: 600; }
+.c1 .split__main .legend__val { display: none; }
+.c1__tiles { display: grid; gap: 12px; }
+.c1__tiles .opt--deps { flex-direction: column; align-items: stretch; }
+.c1__tiles .stepper { justify-content: space-between; }
+.c1__tiles .cl__tile { display: grid; align-content: space-between; }
+@container stage (min-width: 900px) {
+  .c1__box { padding: 0; gap: 0; overflow: hidden; }
+  .c1__box > .split__a { padding: 36px 36px 10px; gap: 20px; }
+  .c1__box > .split__b { padding: 10px 36px 36px; gap: 20px; }
+  .c1__side { position: static; align-self: stretch; padding: 36px; background: #f7f8fa; border-left: 1px solid var(--line); }
+  .c1 .cl__result { padding: 24px; }
+  .c1__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 02 · Bank form: white fields on a grey block, steps under the calculator */
+.c2 { --bg: #ffffff; --seg-bg: #e4e8ee; }
+.c2__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.c2__title { font-size: clamp(28px, 7.4cqi, 44px); line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+.c2__sub { margin-top: 6px; color: var(--ink-2); }
+.c2__calc { padding: 14px; background: #f3f4f6; border-radius: var(--radius); }
+.c2__form { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.c2 .field--amount { background: var(--surface); }
+.c2 .chip { border-color: transparent; }
+.c2 .chip:hover { border-color: var(--accent); }
+.c2__pair { display: grid; gap: 12px; }
+.c2__emp { padding-top: 14px; border-top: 1px solid var(--line); }
+.c2__emp .row__label { color: var(--ink); }
+.c2 .btn--share { justify-self: stretch; min-height: 48px; }
+.c2__how { display: grid; gap: 24px; padding-top: 8px; }
+.c2__how-main, .c2__how-side { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.c2__how .h { font-size: 20px; letter-spacing: -0.01em; }
+.c2__how .cl__env .h { font-size: 14px; }
+@container stage (min-width: 900px) {
+  .c2__calc { padding: 28px; border-radius: 32px; }
+  .c2__calc.split { grid-template-columns: minmax(0, 1fr) 420px; column-gap: 28px; }
+  .c2 .cl__result { padding: 24px; }
+  .c2__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .c2__how { grid-template-columns: minmax(0, 1fr) 420px; column-gap: 56px; padding: 16px 28px 0; }
+}
+
+/* 03 · Cards and a slider fused to the amount field, a blue answer card */
+.c3 .vhead__title { font-size: clamp(24px, 6.4cqi, 32px); font-weight: 800; letter-spacing: -0.02em; }
+.c3__tabs .seg { display: flex; gap: 0; padding: 0; background: none; border-radius: 0; border-bottom: 1px solid var(--line); }
+.c3__tabs .seg__btn { min-height: 48px; margin-bottom: -1px; border-radius: 0; border-bottom: 2px solid transparent; font-size: 15px; }
+.c3__tabs .seg__btn[aria-pressed='true'] { background: none; box-shadow: none; color: var(--accent-ink); border-bottom-color: var(--accent); }
+.sfield { position: relative; }
+.sfield .field--amount { padding-bottom: 14px; background: var(--surface-2); border-radius: 16px 16px 8px 8px; }
+.sfield .range { -webkit-appearance: none; appearance: none; position: absolute; left: 14px; bottom: -22px; width: calc(100% - 28px); height: 44px; min-height: 0; background: transparent; cursor: pointer; }
+.sfield .range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--fill, 0%), #c9d1dc var(--fill, 0%)); }
+.sfield .range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border: 2px solid var(--accent); border-radius: 50%; background: #ffffff; box-shadow: 0 1px 4px rgb(17 24 39 / 0.2); }
+.sfield .range::-moz-range-track { height: 4px; border-radius: 2px; background: #c9d1dc; }
+.sfield .range::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+.sfield .range::-moz-range-thumb { width: 18px; height: 18px; border: 2px solid var(--accent); border-radius: 50%; background: #ffffff; box-shadow: 0 1px 4px rgb(17 24 39 / 0.2); }
+.sfield__cap { display: flex; justify-content: space-between; margin-top: 14px; padding-inline: 14px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.c3__hero { --ink: #ffffff; --ink-2: #dbe6ff; display: grid; gap: 12px; min-width: 0; padding: 22px 20px; background: #1d4ed8; color: #ffffff; border-radius: var(--radius); box-shadow: 0 12px 28px rgb(29 78 216 / 0.24); }
+.c3__hero .delta { background: rgb(255 255 255 / 0.14); color: #ffffff; }
+.c3__hero :focus-visible { outline-color: #ffffff; }
+@container stage (min-width: 900px) {
+  .c3 .cl__card { padding: 28px; }
+  .c3__hero { padding: 28px; }
+}
