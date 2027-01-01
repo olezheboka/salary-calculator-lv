@@ -33,7 +33,7 @@ import { SpecialConditions } from './components/SpecialConditions';
 import { YearBlock } from './components/YearBlock';
 
 const LANGS: Lang[] = ['lv', 'ru', 'en'];
-const CARD = 'grid min-w-0 content-start gap-[18px] rounded-3xl bg-white p-5 shadow-card wide:p-7';
+const CARD = 'grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-[18px] rounded-3xl bg-white p-5 shadow-card wide:p-7';
 // Annual gross income above which the solidarity tax note is shown.
 const SOLIDARITY_THRESHOLD = 200000;
 
@@ -226,7 +226,7 @@ const SalaryCalculator = () => {
 
   return (
     <div className="min-h-screen bg-page font-sans text-ink">
-      <div className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col gap-4 px-4 pt-4 wide:gap-5 wide:px-8 wide:pt-7">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1240px] flex-col gap-4 px-4 pt-4 wide:gap-5 wide:px-8 wide:pt-7">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-[clamp(1.5rem,6.4vw,2rem)] font-extrabold leading-[1.15] tracking-[-0.02em]">{t.title}</h1>

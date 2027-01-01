@@ -21,7 +21,7 @@ type Props = {
 };
 
 export const YearBlock = ({ label, title, figures, children }: Props) => (
-  <div className="grid gap-3.5 border-t border-line pt-[18px]">
+  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 border-t border-line pt-[18px]">
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <span className="inline-flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.06em] text-ink-soft">
         <Calendar size={18} aria-hidden="true" />
@@ -29,7 +29,7 @@ export const YearBlock = ({ label, title, figures, children }: Props) => (
       </span>
       {children}
     </div>
-    <div className="grid gap-2.5 rounded-2xl border border-line bg-[#f7f8fa] p-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5 rounded-2xl border border-line bg-[#f7f8fa] p-4">
       <h3 className="flex items-center gap-2 text-sm font-bold">
         <Info size={18} aria-hidden="true" className="flex-none text-accent" />
         {title}
@@ -37,13 +37,14 @@ export const YearBlock = ({ label, title, figures, children }: Props) => (
       {figures.map((figure) => {
         const Icon = figure.kind === 'wage' ? Users : figure.rose ? ArrowUpRight : Equal;
         return (
-          <div key={figure.label} className="flex items-baseline gap-2 text-sm">
+          // On a very narrow screen the value moves under its label instead of pushing the card wider.
+          <div key={figure.label} className="flex flex-wrap items-baseline gap-x-2 text-sm">
             <Icon size={16} aria-hidden="true" className="flex-none self-center text-accent" />
-            <span className="min-w-0 flex-1 text-ink-soft">
+            <span className="min-w-0 flex-[1_1_7rem] text-ink-soft">
               {figure.label}
               {figure.source && <small className="block text-xs">{figure.source}</small>}
             </span>
-            <span className="flex-none whitespace-nowrap tabular-nums">
+            <span className="ml-auto flex-none whitespace-nowrap tabular-nums">
               <strong>{figure.value}</strong>
               {figure.change && <span className="text-[13px] text-ink-soft"> {figure.change}</span>}
             </span>

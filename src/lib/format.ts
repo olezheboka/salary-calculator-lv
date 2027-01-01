@@ -20,8 +20,9 @@ export const formatForCopy = (n: number | undefined) => plainFormat.format(finit
 
 const PERCENT_LOCALE: Record<Lang, string> = { lv: 'lv-LV', ru: 'ru-RU', en: 'en-GB' };
 
+// The space before the sign is non-breaking, so the number never loses its sign on a line break.
 export const formatPercent = (share: number, lang: Lang, digits = 1) =>
-  `${new Intl.NumberFormat(PERCENT_LOCALE[lang], { maximumFractionDigits: digits }).format(finite(share) * 100)} %`;
+  `${new Intl.NumberFormat(PERCENT_LOCALE[lang], { maximumFractionDigits: digits }).format(finite(share) * 100)}\u00a0%`;
 
 export const MAX_AMOUNT = 1e9;
 

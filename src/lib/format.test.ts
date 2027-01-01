@@ -37,8 +37,8 @@ describe('formatForCopy', () => {
 
 describe('formatPercent', () => {
   it('formats a share in the language of the interface', () => {
-    expect(formatPercent(0.105, 'lv')).toBe('10,5 %');
-    expect(formatPercent(0.0925, 'ru', 2)).toBe('9,25 %');
-    expect(formatPercent(0.2359, 'en', 2)).toBe('23.59 %');
+    expect(formatPercent(0.105, 'lv')).toBe('10,5\u00a0%');
+    expect(formatPercent(0.0925, 'ru', 2)).toBe('9,25\u00a0%');
+    expect(formatPercent(0.2359, 'en', 2)).toBe('23.59\u00a0%');
   });
 });

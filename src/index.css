@@ -24,6 +24,35 @@
     font-size: clamp(2rem, 9.6cqi, 3.25rem);
   }
 
+  /* Tiles of the special conditions. The number of columns follows the width of the block
+     itself, not of the window: the block is narrow both on a phone and in the two-column
+     layout just above its breakpoint. The thresholds leave room for the longest caption
+     (Latvian) on one line. */
+  .conditions {
+    container-type: inline-size;
+  }
+  .tiles {
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tiles-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @container (min-width: 34rem) {
+    .tiles-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .tiles-3 > .tile-wide {
+      grid-column: span 2;
+    }
+  }
+  @container (min-width: 38rem) {
+    .tiles-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
   /* The slider lies on the bottom edge of the amount field. The hit area stays 44px high. */
   .amount-range {
     -webkit-appearance: none;

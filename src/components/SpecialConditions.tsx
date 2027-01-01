@@ -18,12 +18,13 @@ const Tile = ({ title, effect, selected, onSelect, className = '' }: TileProps) 
     type="button"
     aria-pressed={selected}
     onClick={onSelect}
-    className={`relative grid min-h-[58px] w-full content-center gap-px rounded-[14px] border-[1.5px] py-2.5 pl-3.5 pr-9 text-left transition-colors hover:border-accent ${
+    className={`relative grid min-h-[58px] w-full min-w-0 content-center gap-px rounded-[14px] border-[1.5px] px-3 py-2.5 text-left transition-colors hover:border-accent ${
       selected ? 'border-accent bg-tint' : 'border-line bg-white'
     } ${className}`}
   >
-    <span className="text-sm font-semibold">{title}</span>
-    <span className="text-[13px] text-ink-soft">{effect}</span>
+    {/* Only the title makes room for the check mark; the caption uses the full width. */}
+    <span className="pr-6 text-sm font-semibold [text-wrap:balance]">{title}</span>
+    <span className="text-[13px] text-ink-soft [text-wrap:balance]">{effect}</span>
     <span
       aria-hidden="true"
       className={`absolute right-2.5 top-2.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-accent text-white transition-opacity ${
@@ -89,7 +90,7 @@ export const SpecialConditions = ({
   const pensionTitle: Record<PensionType, string> = { none: t.pension_none, old_age: t.old_age, service: t.service };
 
   return (
-    <div className="grid min-w-0 gap-3 border-t border-line pt-[18px]">
+    <div className="conditions grid min-w-0 gap-3 border-t border-line pt-[18px]">
       <div>
         <h2 className="flex items-center gap-2 text-[15px] font-bold">
           {t.special_title}
@@ -103,7 +104,7 @@ export const SpecialConditions = ({
       </div>
 
       <Group label={t.pension}>
-        <div role="group" aria-label={t.pension} className="grid gap-2 wide:grid-cols-3">
+        <div role="group" aria-label={t.pension} className="tiles tiles-3">
           {PENSIONS.map((value) => (
             <Tile
               key={value}
@@ -117,7 +118,7 @@ export const SpecialConditions = ({
       </Group>
 
       <Group label={t.disability}>
-        <div role="group" aria-label={t.disability} className="grid grid-cols-2 gap-2 wide:grid-cols-4">
+        <div role="group" aria-label={t.disability} className="tiles tiles-4">
           {GROUPS.map((value) => (
             <Tile
               key={value}
@@ -131,16 +132,16 @@ export const SpecialConditions = ({
       </Group>
 
       <Group label={t.status}>
-        {/* Two tiles like the groups above, so "no status" is a visible choice too. On a wide
-            screen the second tile spans two of the three pension columns. */}
-        <div role="group" aria-label={t.status} className="grid gap-2 wide:grid-cols-3">
+        {/* Two tiles like the groups above, so "no status" is a visible choice too. In three
+            columns the second tile spans two of them. */}
+        <div role="group" aria-label={t.status} className="tiles tiles-3">
           <Tile title={t.none} effect={effects.repressed.no} selected={!repressed} onSelect={() => onRepressed(false)} />
           <Tile
             title={t.status_label}
             effect={effects.repressed.yes}
             selected={repressed}
             onSelect={() => onRepressed(true)}
-            className="wide:col-span-2"
+            className="tile-wide"
           />
         </div>
         <details className="group">
