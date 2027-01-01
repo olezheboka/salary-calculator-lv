@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
-import { animate, m, useMotionValue, useTransform } from 'framer-motion';
+import { animate, m, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
+
+import { formatMoney } from '../lib/format';
 
 type Props = {
   value: number | undefined;
@@ -7,20 +9,20 @@ type Props = {
 };
 
 export const AnimatedCounter = ({ value, className }: Props) => {
-  const count = useMotionValue(0);
-  const rounded = useTransform(count, (latest) => {
-    try {
-      return new Intl.NumberFormat('lv-LV', { style: 'currency', currency: 'EUR' }).format(latest);
-    } catch {
-      return '€0.00';
-    }
-  });
+  const reduceMotion = useReducedMotion();
+  const target = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  // Starts at the value itself, so the number does not count up from zero on page load.
+  const count = useMotionValue(target);
+  const text = useTransform(count, (latest) => formatMoney(latest));
 
   useEffect(() => {
-    const target = typeof value === 'number' && Number.isFinite(value) ? value : 0;
-    const controls = animate(count, target, { duration: 0.75, ease: 'easeOut' });
+    if (reduceMotion) {
+      count.set(target);
+      return;
+    }
+    const controls = animate(count, target, { duration: 0.32, ease: 'easeOut' });
     return controls.stop;
-  }, [value, count]);
+  }, [target, count, reduceMotion]);
 
-  return <m.span className={className}>{rounded}</m.span>;
+  return <m.span className={className}>{text}</m.span>;
 };

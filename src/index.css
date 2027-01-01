@@ -1,3 +1,82 @@
+@import '@fontsource-variable/inter/wght.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid theme('colors.accent.DEFAULT');
+    outline-offset: 2px;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@layer components {
+  /* The big result number scales with the width of its card, so a long amount still fits. */
+  .result-card {
+    container-type: inline-size;
+  }
+  .result-value {
+    font-size: clamp(2rem, 9.6cqi, 3.25rem);
+  }
+
+  /* The slider lies on the bottom edge of the amount field. The hit area stays 44px high. */
+  .amount-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 44px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .amount-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(
+      to right,
+      theme('colors.accent.DEFAULT') var(--fill, 0%),
+      #c9d1dc var(--fill, 0%)
+    );
+  }
+  .amount-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    margin-top: -9px;
+    border: 2px solid theme('colors.accent.DEFAULT');
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 4px rgb(17 24 39 / 0.2);
+  }
+  .amount-range::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: #c9d1dc;
+  }
+  .amount-range::-moz-range-progress {
+    height: 4px;
+    border-radius: 2px;
+    background: theme('colors.accent.DEFAULT');
+  }
+  .amount-range::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border: 2px solid theme('colors.accent.DEFAULT');
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 4px rgb(17 24 39 / 0.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

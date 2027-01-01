@@ -1,36 +1,41 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Accessibility,
-  Armchair,
-  ArrowUpRight,
-  BookCheck,
-  Calendar,
-  CheckCircle2,
-  Info,
-  Landmark,
-  Minus,
-  Plus,
-  TrendingDown,
-  Users,
-} from 'lucide-react';
-import { AnimatePresence, m } from 'framer-motion';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 
 import { SUPPORTED_YEARS, TAX_CONFIG } from './lib/tax/config';
 import { calculateGrossFromNet, calculateTaxFromGross } from './lib/tax/calculator';
-import type { TaxCalculationResult } from './lib/tax/types';
+import { round } from './lib/tax/round';
+import type { DisabilityGroup, PensionType, TaxCalculationResult } from './lib/tax/types';
 import {
   DEFAULTS,
+  MAX_DEPENDENTS,
   buildUrlSearch,
   getInitialState,
   type Lang,
   type Mode,
   type Period,
 } from './lib/url-state';
+import {
+  formatAmountInput,
+  formatMoney,
+  formatMoneyWhole,
+  formatPercent,
+  parseAmount,
+} from './lib/format';
+import { useOnScreen } from './lib/use-on-screen';
 import { TRANSLATIONS } from './i18n/translations';
-import { AnimatedCounter } from './components/AnimatedCounter';
-import { TableRow, TableRows } from './components/TableRow';
+import { AmountField, SLIDER_MAX } from './components/AmountField';
+import { Breakdown } from './components/Breakdown';
+import { DependentsStepper, SwitchRow } from './components/FormOptions';
+import { ResultCard } from './components/ResultCard';
+import { Segmented } from './components/Segmented';
+import { SpecialConditions } from './components/SpecialConditions';
+import { YearBlock } from './components/YearBlock';
+
+const LANGS: Lang[] = ['lv', 'ru', 'en'];
+const CARD = 'grid min-w-0 content-start gap-[18px] rounded-3xl bg-white p-5 shadow-card wide:p-7';
+// Annual gross income above which the solidarity tax note is shown.
+const SOLIDARITY_THRESHOLD = 200000;
 
 const SalaryCalculator = () => {
   const initial = useMemo(() => getInitialState(), []);
@@ -39,22 +44,25 @@ const SalaryCalculator = () => {
   const [year, setYear] = useState<number>(initial.year);
   const [mode, setMode] = useState<Mode>(initial.mode);
   const [period, setPeriod] = useState<Period>(initial.period);
-  const [amount, setAmount] = useState<number | string>(initial.amount);
+  const [amount, setAmount] = useState<number>(initial.amount);
+  // What is typed in the field. It follows `amount`, except while the person is typing.
+  const [amountText, setAmountText] = useState(() => formatAmountInput(initial.amount));
   const [dependents, setDependents] = useState(initial.dependents);
   const [taxBookSubmitted, setTaxBookSubmitted] = useState(initial.book);
-  const [pensionType, setPensionType] = useState(initial.pension);
-  const [disabilityGroup, setDisabilityGroup] = useState(initial.disability);
+  const [pensionType, setPensionType] = useState<PensionType>(initial.pension);
+  const [disabilityGroup, setDisabilityGroup] = useState<DisabilityGroup>(initial.disability);
   const [isRepressed, setIsRepressed] = useState(initial.repressed);
-  const [showRepressedTooltip, setShowRepressedTooltip] = useState(false);
+
+  const resultRef = useRef<HTMLDivElement>(null);
+  const resultOnScreen = useOnScreen(resultRef);
 
   useEffect(() => {
-    const numericAmount = typeof amount === 'string' && amount === '' ? 0 : Number(amount);
     const search = buildUrlSearch({
       lang,
       year,
       mode,
       period,
-      amount: numericAmount,
+      amount,
       dependents,
       book: taxBookSubmitted,
       pension: pensionType,
@@ -65,499 +73,338 @@ const SalaryCalculator = () => {
     window.history.replaceState(null, '', newUrl);
   }, [lang, year, mode, period, amount, dependents, taxBookSubmitted, pensionType, disabilityGroup, isRepressed]);
 
-  const rules = useMemo(() => TAX_CONFIG[year] || TAX_CONFIG[DEFAULTS.year], [year]);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   const t = TRANSLATIONS[lang];
+  const rules = TAX_CONFIG[year] ?? TAX_CONFIG[DEFAULTS.year];
+  const isGrossMode = mode === 'gross';
+  const isYearly = period === 'yearly';
+  // Calculations are monthly; a yearly view shows them multiplied by twelve.
+  const factor = isYearly ? 12 : 1;
 
-  const taxInput = useMemo(
-    () => ({ rules, pensionType, disabilityGroup, isRepressed }),
-    [rules, pensionType, disabilityGroup, isRepressed],
-  );
-
-  const getInputLabel = () => {
-    if (mode === 'gross') {
-      return period === 'monthly' ? t.gross_salary_monthly : t.gross_salary_yearly;
-    }
-    return period === 'monthly' ? t.net_salary_monthly : t.net_salary_yearly;
+  const setAmountValue = (value: number) => {
+    setAmount(value);
+    setAmountText(formatAmountInput(value));
   };
 
-  const calcFromGross = useCallback(
-    (grossVal: number, depCount: number, hasBook: boolean) =>
-      calculateTaxFromGross(grossVal, depCount, hasBook, taxInput),
-    [taxInput],
-  );
-
-  const calcFromNet = useCallback(
-    (targetNet: number, depCount: number, hasBook: boolean) =>
-      calculateGrossFromNet(targetNet, depCount, hasBook, taxInput),
-    [taxInput],
-  );
-
-  const results: TaxCalculationResult = useMemo(() => {
-    let inputVal = typeof amount === 'string' && amount === '' ? 0 : Number(amount);
-    if (period === 'yearly') inputVal = inputVal / 12;
-
-    return mode === 'gross'
-      ? calcFromGross(inputVal, dependents, taxBookSubmitted)
-      : calcFromNet(inputVal, dependents, taxBookSubmitted);
-  }, [amount, dependents, taxBookSubmitted, mode, period, calcFromGross, calcFromNet]);
-
-  const displayVal = (val: number | undefined) => {
-    if (val === undefined) return 0;
-    return period === 'yearly' ? val * 12 : val;
+  const changePeriod = (next: Period) => {
+    if (next === period) return;
+    // The salary stays the same; only the way it is written changes.
+    setAmountValue(round(next === 'yearly' ? amount * 12 : amount / 12));
+    setPeriod(next);
   };
 
-  let iinLabel = `${t.income_tax} (${(rules.iinRateLow * 100).toFixed(1)}%)`;
-  if (results.taxBase > rules.iinThreshold) {
-    iinLabel = `${t.income_tax} (${(rules.iinRateLow * 100).toFixed(1)}% / ${(rules.iinRateHigh * 100).toFixed(0)}%)`;
+  const { results, previous } = useMemo(() => {
+    const calculate = (forYear: number): TaxCalculationResult => {
+      const input = { rules: TAX_CONFIG[forYear], pensionType, disabilityGroup, isRepressed };
+      const monthly = amount / factor;
+      return isGrossMode
+        ? calculateTaxFromGross(monthly, dependents, taxBookSubmitted, input)
+        : calculateGrossFromNet(monthly, dependents, taxBookSubmitted, input);
+    };
+    return {
+      results: calculate(TAX_CONFIG[year] ? year : DEFAULTS.year),
+      previous: TAX_CONFIG[year - 1] ? calculate(year - 1) : null,
+    };
+  }, [amount, factor, isGrossMode, dependents, taxBookSubmitted, pensionType, disabilityGroup, isRepressed, year]);
+
+  const mainValue = (isGrossMode ? results.net : results.gross) * factor;
+  const mainLabel = isGrossMode ? t.final_net : t.gross_salary;
+
+  let amountLabel: string;
+  if (isGrossMode) amountLabel = isYearly ? t.gross_salary_yearly : t.gross_salary_monthly;
+  else amountLabel = isYearly ? t.net_salary_yearly : t.net_salary_monthly;
+
+  let delta: string | null = null;
+  if (previous) {
+    const difference = mainValue - (isGrossMode ? previous.net : previous.gross) * factor;
+    if (Math.abs(difference) < 0.005) delta = t.delta_same(year - 1);
+    else if (difference > 0) delta = t.delta_more(formatMoney(difference), year - 1);
+    else delta = t.delta_less(formatMoney(-difference), year - 1);
   }
 
-  const vsaoiLabel = `${t.social_tax} (${((results.rateEmp || rules.vsaoiEmployee) * 100).toFixed(2)}%)`;
-  const employerVsaoiLabel = `${t.social_tax} (${((results.rateEmployer || rules.vsaoiEmployer) * 100).toFixed(2)}%)`;
-
-  const generateSummary = () => {
-    const sentences = [];
-    const modeText = mode === 'gross' ? t.gross.toLowerCase() : t.net.toLowerCase();
-    const periodText = period === 'monthly' ? t.summary.period_month : t.summary.period_year;
-
-    sentences.push(`${t.summary.calc_prefix} ${periodText} ${modeText} ${t.summary.salary} (${year}).`);
-
-    if (taxBookSubmitted) sentences.push(t.summary.book_yes);
-    else sentences.push(t.summary.book_no);
-    if (dependents > 0) sentences.push(`${t.summary.dep_prefix} ${dependents}.`);
-    const statusParts = [];
-    if (pensionType === 'old_age') statusParts.push(t.summary.pension_old);
-    if (pensionType === 'service') statusParts.push(t.summary.pension_service);
-    if (disabilityGroup !== 'none') statusParts.push(`${disabilityGroup}. ${t.summary.disability}`);
-    if (isRepressed) statusParts.push(t.summary.repressed);
-    if (statusParts.length > 0) sentences.push(`${t.summary.status_prefix} ${statusParts.join(', ')}.`);
+  const summary = (() => {
+    const sentences = [
+      t.summary.calc(
+        isYearly ? t.summary.period_year : t.summary.period_month,
+        (isGrossMode ? t.gross : t.net).toLowerCase(),
+        year,
+      ),
+      taxBookSubmitted ? t.summary.book_yes : t.summary.book_no,
+    ];
+    if (dependents > 0) sentences.push(t.summary.dependents(dependents));
+    const statuses: string[] = [];
+    if (pensionType === 'old_age') statuses.push(t.summary.pension_old);
+    if (pensionType === 'service') statuses.push(t.summary.pension_service);
+    if (disabilityGroup !== 'none') statuses.push(t.summary.disability(disabilityGroup));
+    if (isRepressed) statuses.push(t.summary.repressed);
+    if (statuses.length > 0) sentences.push(t.summary.status(statuses.join(', ')));
     return sentences.join(' ');
+  })();
+
+  const socialLabel = `${t.social_tax} ${formatPercent(results.rateEmp, lang, 2)}`;
+  const incomeLabel =
+    `${t.income_tax} ${formatPercent(rules.iinRateLow, lang, 1)}` +
+    (results.taxBase > rules.iinThreshold ? ` / ${formatPercent(rules.iinRateHigh, lang, 0)}` : '');
+
+  const shareOf = (part: number) => (results.gross > 0 ? Math.max(0, part / results.gross) : 0);
+  const shares = [
+    { key: 'net' as const, label: t.net, value: results.net },
+    { key: 'income' as const, label: t.income_tax_short, value: results.iin },
+    { key: 'social' as const, label: t.social_tax, value: results.vsaoiEmployee },
+  ].map((item) => ({
+    ...item,
+    share: shareOf(item.value),
+    percent: formatPercent(shareOf(item.value), lang),
+    value: item.value * factor,
+  }));
+
+  const reliefs = [
+    { label: t.relief_min, value: results.nonTaxableMinApplied },
+    { label: t.relief_dep, value: results.reliefDependents },
+    { label: t.relief_dis, value: results.reliefDisability },
+    { label: t.relief_rep, value: results.reliefRepressed },
+  ]
+    .filter((line) => line.value > 0)
+    .map((line) => ({ ...line, value: line.value * factor }));
+
+  // Minimum and average wage are gross figures. In the net direction the field takes the net
+  // that corresponds to them.
+  const quickAmounts = [
+    { key: 'min', label: t.quick_min, gross: rules.minWage },
+    { key: 'avg', label: t.quick_avg, gross: rules.avgWage },
+  ].map((item) => ({
+    key: item.key,
+    label: item.label,
+    value: formatMoneyWhole(item.gross * factor),
+    pressed: Math.abs(results.gross - item.gross) < 0.005,
+    onSelect: () => {
+      const input = { rules, pensionType, disabilityGroup, isRepressed };
+      const monthly = isGrossMode
+        ? item.gross
+        : calculateTaxFromGross(item.gross, dependents, taxBookSubmitted, input).net;
+      setAmountValue(round(monthly * factor));
+    },
+  }));
+
+  const belowMinimum = results.gross > 0 && results.gross < rules.minWage - 0.005;
+
+  const reliefText = (value: number) => t.fx_relief(formatMoneyWhole(value));
+  const effects = {
+    pension: {
+      none: t.fx_standard,
+      old_age: t.fx_social(formatPercent(rules.vsaoiPensionerEmployee, lang, 2)),
+      service: t.fx_social(formatPercent(rules.vsaoiServiceEmployee, lang, 2)),
+    },
+    disability: {
+      none: t.fx_no_relief,
+      '1': reliefText(rules.disabilityRelief12),
+      '2': reliefText(rules.disabilityRelief12),
+      '3': reliefText(rules.disabilityRelief3),
+    },
+    repressed: { no: t.fx_no_relief, yes: reliefText(rules.repressedRelief) },
   };
 
-  const getMinWageError = () => {
-    if (!rules) return null;
-    const numericAmount = typeof amount === 'number' ? amount : 0;
-    const minWageThreshold = period === 'yearly' ? rules.minWage * 12 : rules.minWage;
-    if (numericAmount > 0 && numericAmount < minWageThreshold) {
-      return (
-        <p className="text-xs text-red-500 mt-2 font-medium flex items-center gap-1 pl-1">
-          ⚠️ {t.min_wage_error}: {minWageThreshold} EUR
-        </p>
-      );
-    }
-    return null;
+  const changeText = (current: number, prior: number) => {
+    const difference = current - prior;
+    if (difference === 0) return `(${t.unchanged})`;
+    return `(${difference > 0 ? '+' : '−'}${formatMoneyWhole(Math.abs(difference))})`;
   };
 
-  const isGrossMode = mode === 'gross';
-  const mainResultLabel = isGrossMode ? t.final_net : t.gross_salary;
-  const mainResultValue = isGrossMode ? results.net : results.gross;
+  const getCalculation = () =>
+    [
+      `${t.title}, ${year}`,
+      `${isYearly ? t.gross_salary_yearly : t.gross_salary_monthly}: ${formatMoney(results.gross * factor)}`,
+      `${socialLabel}: −${formatMoney(results.vsaoiEmployee * factor)}`,
+      `${incomeLabel}: −${formatMoney(results.iin * factor)}`,
+      `${isYearly ? t.net_salary_yearly : t.net_salary_monthly}: ${formatMoney(results.net * factor)}`,
+      `${t.total_cost}: ${formatMoney(results.totalEmployerCost * factor)}`,
+      summary,
+    ].join('\n');
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 font-sans text-slate-800">
+    <div className="min-h-screen bg-page font-sans text-ink">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col gap-4 px-4 pt-4 wide:gap-5 wide:px-8 wide:pt-7">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-[clamp(1.5rem,6.4vw,2rem)] font-extrabold leading-[1.15] tracking-[-0.02em]">{t.title}</h1>
+            <p className="text-sm text-ink-soft">{t.subtitle}</p>
+          </div>
+          <Segmented
+            label={t.a11y.language}
+            value={lang}
+            onChange={setLang}
+            options={LANGS.map((value) => ({ value, label: TRANSLATIONS[value].label }))}
+          />
+        </header>
 
-      {/* HEADER */}
-      <div className="w-full max-w-6xl flex justify-end mb-4 px-4 relative">
-        <div role="group" aria-label={t.a11y.language} className="bg-slate-100 p-1 rounded-xl flex relative isolate gap-1">
-          {(['lv', 'ru', 'en'] as const).map((l) => {
-            const LangIcon = TRANSLATIONS[l].flag;
-            return (
-              <button
-                key={l}
-                type="button"
-                onClick={() => setLang(l)}
-                aria-pressed={lang === l}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors uppercase relative z-10 ${lang === l ? 'text-indigo-900' : 'text-slate-500 hover:text-slate-700'
-                  }`}
-              >
-                <LangIcon className="w-4 h-3 rounded-[2px] shadow-sm object-cover" />
-                {TRANSLATIONS[l].label}
-                {lang === l && (
-                  <m.div
-                    layoutId="active-lang-pill"
-                    className="absolute inset-0 bg-white shadow-sm rounded-lg -z-10"
-                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="mb-10 text-center">
-        <h1 className="text-4xl md:text-6xl font-extrabold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-violet-800 to-indigo-900 pb-2">
-          {t.title}
-        </h1>
-        <p className="text-slate-400 font-medium">{t.subtitle}</p>
-      </div>
-
-      <div className="max-w-6xl w-full bg-white rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col lg:flex-row items-stretch min-h-[700px]">
-
-        {/* LEFT SIDE */}
-        <div className="p-6 md:p-10 lg:w-7/12 flex flex-col border-r border-slate-100 relative">
-
-          <div className="flex flex-col gap-6 h-full">
-
-            {/* Switcher (Mobile Fixed) */}
-            <div role="group" aria-label={t.a11y.calculation_mode} className="bg-slate-100/80 backdrop-blur-md p-1.5 rounded-2xl flex items-stretch relative isolate">
-              {[
-                { id: 'gross', label: t.gross_to_net },
-                { id: 'net', label: t.net_to_gross }
-              ].map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  onClick={() => setMode(option.id as Mode)}
-                  aria-pressed={mode === option.id}
-                  className={`flex-1 py-2 px-2 text-[10px] sm:text-xs md:text-sm font-bold rounded-xl relative z-10 flex items-center justify-center text-center whitespace-normal leading-tight transition-colors ${mode === option.id ? 'text-indigo-900' : 'text-slate-500 hover:text-slate-700'
-                    }`}
-                >
-                  <span className="relative z-10">{option.label}</span>
-                  {mode === option.id && (
-                    <m.div
-                      layoutId="active-pill"
-                      className="absolute inset-0 bg-white shadow-[0_2px_8px_rgba(0,0,0,0.08)] rounded-xl -z-10"
-                      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                    />
-                  )}
-                </button>
-              ))}
-            </div>
-
-            {/* Input (Updated Logic) */}
-            <div className="relative group">
-              <div className="flex justify-between items-center mb-3">
-                <label htmlFor="salary-amount" className="text-xs font-bold text-slate-400 uppercase tracking-wider">{getInputLabel()}</label>
-
-                <div role="group" aria-label={t.a11y.period} className="bg-slate-100 p-1 rounded-xl flex relative isolate">
-                  {[
-                    { id: 'monthly', label: t.monthly },
-                    { id: 'yearly', label: t.yearly }
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setPeriod(opt.id as Period)}
-                      aria-pressed={period === opt.id}
-                      className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors relative z-10 ${period === opt.id ? 'text-indigo-900' : 'text-slate-500 hover:text-slate-700'
-                        }`}
-                    >
-                      {opt.label}
-                      {period === opt.id && (
-                        <m.div
-                          layoutId="period-pill"
-                          className="absolute inset-0 bg-white shadow-sm rounded-lg -z-10"
-                          transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                        />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center relative">
-                <span aria-hidden="true" className="absolute left-6 text-3xl text-slate-400 group-focus-within:text-indigo-500 transition-colors">€</span>
-                <input
-                  id="salary-amount"
-                  type="number"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  aria-label={t.a11y.salary_amount}
-                  value={amount}
-                  onChange={(e) => { const val = e.target.value; setAmount(val === '' ? '' : Number(val)); }}
-                  onBlur={() => { if (amount === '') setAmount(0); }}
-                  className="w-full pl-14 pr-4 py-5 text-4xl md:text-5xl font-bold text-slate-800 bg-slate-50 rounded-3xl border-2 border-transparent focus:border-indigo-500 focus:bg-white transition-all outline-none"
+        <main className="flex flex-col gap-4 wide:grid wide:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] wide:grid-rows-[auto_1fr] wide:items-start wide:gap-5">
+          <section className={`${CARD} order-1 wide:col-start-1 wide:row-start-1`}>
+            <Segmented
+              variant="tabs"
+              label={t.a11y.calculation_mode}
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'gross', label: t.gross_to_net },
+                { value: 'net', label: t.net_to_gross },
+              ]}
+            />
+            <AmountField
+              label={amountLabel}
+              text={amountText}
+              onText={(raw) => {
+                setAmountText(raw);
+                setAmount(parseAmount(raw));
+              }}
+              onBlur={() => setAmountText(formatAmountInput(amount))}
+              sliderValue={amount / factor}
+              sliderLabel={t.slider}
+              sliderValueText={formatMoneyWhole(amount)}
+              onSlider={(monthly) => setAmountValue(monthly * factor)}
+              rangeMin={formatMoneyWhole(0)}
+              rangeMax={formatMoneyWhole(SLIDER_MAX * factor)}
+              hint={belowMinimum ? t.min_hint(formatMoneyWhole(rules.minWage * factor)) : null}
+              period={
+                <Segmented
+                  label={t.a11y.period}
+                  value={period}
+                  onChange={changePeriod}
+                  options={[
+                    { value: 'monthly', label: t.monthly },
+                    { value: 'yearly', label: t.yearly },
+                  ]}
+                  onField
                 />
-              </div>
-              {getMinWageError()}
-            </div>
+              }
+              quickLabel={t.quick_label}
+              quick={quickAmounts}
+            />
+          </section>
 
+          <section className={`${CARD} order-3 wide:col-start-1 wide:row-start-2`}>
+            <DependentsStepper
+              label={t.dependents}
+              hint={t.dependents_hint}
+              value={dependents}
+              onChange={setDependents}
+              max={MAX_DEPENDENTS}
+              decrementLabel={t.a11y.dependents_decrement}
+              incrementLabel={t.a11y.dependents_increment}
+            />
+            <SwitchRow
+              label={t.tax_book}
+              state={taxBookSubmitted ? t.submitted : t.not_submitted}
+              checked={taxBookSubmitted}
+              onChange={setTaxBookSubmitted}
+            />
+            <SpecialConditions
+              t={t}
+              pension={pensionType}
+              disability={disabilityGroup}
+              repressed={isRepressed}
+              onPension={setPensionType}
+              onDisability={setDisabilityGroup}
+              onRepressed={setIsRepressed}
+              effects={effects}
+              showSpecialNote={taxBookSubmitted && (pensionType !== 'none' || disabilityGroup !== 'none')}
+              showNoBookNote={!taxBookSubmitted && (disabilityGroup !== 'none' || isRepressed)}
+            />
+            <YearBlock
+              label={t.calc_year}
+              title={t.tax_env(year)}
+              figures={[
+                {
+                  label: t.min_wage_info,
+                  value: formatMoneyWhole(rules.minWage),
+                  change: changeText(rules.minWage, rules.priorMinWage),
+                  rose: rules.minWage > rules.priorMinWage,
+                },
+                {
+                  label: t.non_taxable,
+                  value: formatMoneyWhole(rules.nonTaxableMin),
+                  change: changeText(rules.nonTaxableMin, rules.priorNonTaxableMin),
+                  rose: rules.nonTaxableMin > rules.priorNonTaxableMin,
+                },
+                {
+                  label: t.avg_wage,
+                  value: formatMoneyWhole(rules.avgWage),
+                  source: t.avg_period[rules.avgWagePeriod],
+                  kind: 'wage',
+                },
+              ]}
+            >
+              <Segmented
+                label={t.a11y.year}
+                value={year}
+                onChange={setYear}
+                options={SUPPORTED_YEARS.map((value) => ({ value, label: value }))}
+              />
+            </YearBlock>
+          </section>
 
-
-            {/* Grid */}
-            <div className="grid md:grid-cols-2 gap-6">
-              <div className="bg-slate-50 p-5 rounded-3xl border border-slate-100 flex flex-col justify-between">
-                <span id="dependents-label" className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-                  <Users size={18} aria-hidden="true" className="text-indigo-500" />
-                  {t.dependents}
-                </span>
-                <div role="group" aria-labelledby="dependents-label" className="flex items-center justify-between bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200">
-                  <button type="button" aria-label={t.a11y.dependents_decrement} onClick={() => setDependents(Math.max(0, dependents - 1))} className="w-12 h-12 flex items-center justify-center rounded-xl hover:bg-slate-100 text-slate-500 active:scale-95 transition-transform"><Minus size={20} aria-hidden="true" /></button>
-                  <span aria-live="polite" className="text-2xl font-bold text-slate-800 w-8 text-center">{dependents}</span>
-                  <button type="button" aria-label={t.a11y.dependents_increment} onClick={() => setDependents(dependents + 1)} className="w-12 h-12 flex items-center justify-center rounded-xl hover:bg-slate-100 text-indigo-600 active:scale-95 transition-transform"><Plus size={20} aria-hidden="true" /></button>
-                </div>
-              </div>
-
-              <m.button
-                type="button"
-                role="switch"
-                aria-checked={taxBookSubmitted}
-                aria-label={t.a11y.tax_book_toggle}
-                onClick={() => setTaxBookSubmitted(!taxBookSubmitted)}
-                whileTap={{ scale: 0.98 }}
-                className={`group cursor-pointer text-left rounded-3xl border p-5 flex flex-col justify-between relative overflow-hidden transition-all duration-200 ${taxBookSubmitted ? 'bg-indigo-50 border-indigo-500 ring-1 ring-indigo-500' : 'bg-white border-slate-200'}`}
-              >
-                <div className="flex justify-between items-start z-10 h-full w-full">
-                  <div className="flex flex-col justify-between h-full">
-                    <span className={`text-sm font-bold flex items-center gap-2 ${taxBookSubmitted ? 'text-indigo-900' : 'text-slate-700'}`}>
-                      <BookCheck size={18} aria-hidden="true" className={taxBookSubmitted ? 'text-indigo-600' : 'text-slate-400'} />
-                      {t.tax_book}
-                    </span>
-                    <span className={`text-xs mt-1 ${taxBookSubmitted ? 'text-indigo-600' : 'text-slate-500'}`}>{taxBookSubmitted ? t.submitted : t.not_submitted}</span>
-                  </div>
-                  <div aria-hidden="true" className={`w-12 h-7 rounded-full p-1 transition-colors ${taxBookSubmitted ? 'bg-indigo-600' : 'bg-slate-200'}`}><m.div layout className={`w-5 h-5 bg-white rounded-full shadow-sm ${taxBookSubmitted ? 'ml-auto' : ''}`} /></div>
-                </div>
-              </m.button>
-            </div>
-
-            {/* Secondary (Grouped in Card) */}
-            <div className="mt-4">
-              <div className="bg-slate-50 p-5 rounded-3xl border border-slate-200/60 space-y-4">
-
-                {/* Pension (Fixed Layout: Centered & Wrapped) */}
-                <div>
-                  <span id="pension-label" className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <Armchair size={16} aria-hidden="true" />
-                    {t.pension}
-                  </span>
-                  <div role="group" aria-labelledby="pension-label" className="bg-slate-100 p-1 rounded-2xl flex relative isolate items-stretch">
-                    {[
-                      { id: 'none', label: t.none },
-                      { id: 'service', label: t.service },
-                      { id: 'old_age', label: t.old_age }
-                    ].map((opt) => (
-                      <button key={opt.id} type="button" aria-pressed={pensionType === opt.id} onClick={() => setPensionType(opt.id as 'none' | 'service' | 'old_age')} className={`flex-1 py-2 px-2 text-[10px] font-bold rounded-xl transition-all relative z-10 flex items-center justify-center text-center gap-1.5 whitespace-normal leading-tight h-auto min-h-[40px] ${pensionType === opt.id ? 'text-indigo-900' : 'text-slate-400 hover:text-slate-600'}`}>
-                        <span>{opt.label}</span>
-                        {pensionType === opt.id && <m.div layoutId="pension-pill" className="absolute inset-0 bg-white shadow-sm rounded-xl -z-10" transition={{ type: "spring", stiffness: 400, damping: 30 }} />}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Row for Disability & Status */}
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div className="flex flex-col h-full">
-                    <span id="disability-label" className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                      <Accessibility size={16} aria-hidden="true" />
-                      {t.disability}
-                    </span>
-                    <div role="group" aria-labelledby="disability-label" className="bg-slate-100 p-1 rounded-2xl flex-1 flex items-stretch relative isolate h-full">
-                      {[
-                        { id: 'none', label: t.none },
-                        { id: '1', label: t.group_1 },
-                        { id: '2', label: t.group_2 },
-                        { id: '3', label: t.group_3 }
-                      ].map((grp) => (
-                        <button key={grp.id} type="button" aria-pressed={disabilityGroup === grp.id} onClick={() => setDisabilityGroup(grp.id as 'none' | '1' | '2' | '3')} className={`flex-1 flex items-center justify-center py-2 text-[10px] font-bold rounded-xl transition-all relative z-10 ${disabilityGroup === grp.id ? 'text-indigo-900' : 'text-slate-400 hover:text-slate-600'}`}>
-                          {grp.label}
-                          {disabilityGroup === grp.id && <m.div layoutId="disability-pill" className="absolute inset-0 bg-white shadow-sm rounded-xl -z-10" transition={{ type: "spring", stiffness: 400, damping: 30 }} />}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col h-full">
-                    <span id="status-label" className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                      <Landmark size={16} aria-hidden="true" />
-                      {t.status}
-                    </span>
-                    <m.div
-                      role="switch"
-                      tabIndex={0}
-                      aria-checked={isRepressed}
-                      aria-labelledby="status-label repressed-status-text"
-                      onClick={() => setIsRepressed(!isRepressed)}
-                      onKeyDown={(e) => {
-                        if (e.key === ' ' || e.key === 'Enter') {
-                          e.preventDefault();
-                          setIsRepressed(!isRepressed);
-                        }
-                      }}
-                      whileTap={{ scale: 0.98 }}
-                      className={`group cursor-pointer rounded-2xl border p-3 flex-1 flex items-center justify-between transition-all duration-200 min-h-[44px] h-full ${isRepressed ? 'bg-indigo-50 border-indigo-200' : 'bg-white border-slate-200 hover:border-slate-300'} relative`}
-                    >
-                      <div className="flex items-center gap-1.5 flex-1 pr-2">
-                        <span id="repressed-status-text" className={`text-[10px] font-bold leading-tight whitespace-normal ${isRepressed ? 'text-indigo-900' : 'text-slate-500'}`}>
-                          {t.status_label}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={t.a11y.repressed_info}
-                          aria-expanded={showRepressedTooltip}
-                          aria-controls="repressed-tooltip"
-                          onClick={(e) => { e.stopPropagation(); setShowRepressedTooltip(!showRepressedTooltip); }}
-                          onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') e.stopPropagation(); }}
-                          onMouseEnter={() => setShowRepressedTooltip(true)}
-                          onMouseLeave={() => setShowRepressedTooltip(false)}
-                          className="text-slate-400 hover:text-indigo-500 transition-colors p-0.5 rounded-full hover:bg-slate-100 flex-shrink-0"
-                        >
-                          <Info size={14} aria-hidden="true" />
-                        </button>
-                        <AnimatePresence>
-                          {showRepressedTooltip && (
-                            <m.div
-                              id="repressed-tooltip"
-                              role="tooltip"
-                              initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                              animate={{ opacity: 1, y: 0, scale: 1 }}
-                              exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                              transition={{ duration: 0.2 }}
-                              className="absolute bottom-[calc(100%+12px)] left-0 w-[280px] sm:w-96 p-4 bg-white shadow-2xl rounded-2xl border border-slate-100 text-left z-50 overflow-hidden"
-                            >
-                              <div className="max-h-[400px] overflow-y-auto custom-scrollbar pr-1">
-                                <div className="mb-3">
-                                  <h4 className="text-[11px] font-bold text-indigo-900 mb-1 leading-tight">{t.tooltip.title1}</h4>
-                                  <p className="text-[10px] text-slate-500 leading-relaxed mb-1.5">{t.tooltip.desc1}</p>
-                                  <ul className="text-[10px] text-slate-600 space-y-1 list-disc pl-3 marker:text-indigo-400">
-                                    {t.tooltip.list1.map((item, i) => <li key={i}><span className="font-semibold text-slate-700">{item.b}</span> {item.t}</li>)}
-                                  </ul>
-                                </div>
-                                <div>
-                                  <h4 className="text-[11px] font-bold text-indigo-900 mb-1 leading-tight">{t.tooltip.title2}</h4>
-                                  <p className="text-[10px] text-slate-500 leading-relaxed mb-1.5">{t.tooltip.desc2}</p>
-                                  <ul className="text-[10px] text-slate-600 space-y-1 list-disc pl-3 marker:text-indigo-400">
-                                    {t.tooltip.list2.map((item, i) => <li key={i}><span className="font-semibold text-slate-700">{item.b}</span> {item.t}</li>)}
-                                  </ul>
-                                </div>
-                              </div>
-                              <div className="absolute -bottom-1.5 left-6 w-3 h-3 bg-white border-b border-r border-slate-100 transform rotate-45"></div>
-                            </m.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                      <div aria-hidden="true" className={`w-8 h-5 rounded-full p-0.5 transition-colors shrink-0 ${isRepressed ? 'bg-indigo-600' : 'bg-slate-200'}`}><m.div layout className={`w-4 h-4 bg-white rounded-full shadow-sm ${isRepressed ? 'ml-auto' : ''}`} /></div>
-                    </m.div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="pt-4 border-t border-slate-100 mt-auto">
-              <div className="flex items-center justify-between mb-4">
-                <span id="year-label" className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2"><Calendar size={14} aria-hidden="true" /> {t.summary.calc_prefix}</span>
-                <div role="group" aria-labelledby="year-label" className="bg-slate-100 p-1 rounded-xl flex">
-                  {SUPPORTED_YEARS.map((y) => (
-                    <button key={y} type="button" aria-pressed={year === y} onClick={() => setYear(y)} className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-colors relative z-10 flex items-center gap-1.5 ${year === y ? 'text-indigo-900' : 'text-slate-500 hover:text-slate-700'}`}>
-                      {y} {year === y && <m.div layoutId="active-year-pill-bottom" className="absolute inset-0 bg-white shadow-sm rounded-lg -z-10" transition={{ type: "spring", stiffness: 300, damping: 30 }} />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="flex gap-4 items-start p-5 rounded-3xl bg-slate-50/80 border border-slate-100 text-xs text-slate-600">
-                <Info aria-hidden="true" className="w-5 h-5 shrink-0 mt-0.5 text-indigo-400" />
-                <div>
-                  <p className="font-bold text-slate-800 mb-1">{year}. {lang === 'lv' ? 'gada' : ''} {t.tax_env}:</p>
-                  <ul className="space-y-1.5 pl-1">
-                    {[
-                      { label: t.min_wage_info, current: rules.minWage, prior: rules.priorMinWage },
-                      { label: t.non_taxable, current: rules.nonTaxableMin, prior: rules.priorNonTaxableMin },
-                    ].map(({ label, current, prior }) => {
-                      const delta = current - prior;
-                      const Icon = delta === 0 ? CheckCircle2 : ArrowUpRight;
-                      const annotation = delta === 0 ? t.fixed : `+${delta}€`;
-                      return (
-                        <li key={label} className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2">
-                          <span className="flex items-center gap-2">
-                            <Icon size={14} aria-hidden="true" className="text-emerald-500" />
-                            {label}:
-                          </span>
-                          <strong className="pl-6 sm:pl-0">€{current} <span className="font-normal text-slate-500">({annotation})</span></strong>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              </div>
-            </div>
+          {/* On a phone the result sits right under the amount; on a wide screen it is a column
+              that stays in view while the form scrolls. */}
+          <div className="contents wide:sticky wide:top-5 wide:col-start-2 wide:row-span-2 wide:row-start-1 wide:flex wide:flex-col wide:gap-5">
+            <ResultCard
+              title={`${t.results_title} (${year})`}
+              label={mainLabel}
+              value={mainValue}
+              delta={delta}
+              summary={summary}
+              copyLabel={t.copy_value}
+              copiedLabel={t.copied}
+              anchorRef={resultRef}
+            />
+            <Breakdown
+              whereTitle={t.where}
+              whereLabel={`${t.where}: ${shares.map((item) => `${item.label} ${item.percent}`).join(', ')}`}
+              shares={shares}
+              reliefsTitle={t.reliefs_title}
+              reliefs={reliefs}
+              noReliefs={t.no_reliefs}
+              employerTitle={t.employer_costs}
+              employerLines={[
+                { label: t.gross, value: results.gross * factor },
+                {
+                  label: `${t.employer_social} ${formatPercent(results.rateEmployer, lang, 2)}`,
+                  value: results.employerVsaoi * factor,
+                },
+                { label: t.risk_duty, value: results.riskDuty * factor },
+              ]}
+              total={{ label: t.total_cost, value: results.totalEmployerCost * factor }}
+              warning={
+                results.gross * 12 > SOLIDARITY_THRESHOLD
+                  ? { title: t.summary.warning_title, text: t.summary.warning_text }
+                  : null
+              }
+              copyValueLabel={t.copy_value}
+              copyLinkLabel={t.copy_link}
+              copyCalcLabel={t.copy_calc}
+              copiedLabel={t.copied}
+              getLink={() => window.location.href}
+              getCalculation={getCalculation}
+            />
           </div>
-        </div>
+        </main>
 
-        {/* RIGHT SIDE (NEW DARK HERO DESIGN) */}
-        <div className="p-6 md:p-10 lg:w-5/12 bg-slate-50 flex flex-col justify-between border-l border-slate-100">
-          <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar flex flex-col gap-6">
+        <footer className="pb-5 pt-1 text-center text-[13px] text-ink-soft">{t.source(year)}</footer>
 
-            {/* TOP HERO CARD: Result & Summary - DARK & BOLD (Colors Swapped) */}
-            <div className="bg-slate-900 rounded-[2rem] shadow-xl p-8 flex flex-col justify-start relative overflow-hidden">
-              <div className="mb-6 relative z-10">
-                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-                  {t.results_title} ({year})
-                </h3>
-                {rules && (
-                  <p className="text-[10px] leading-relaxed text-slate-400 font-sans border-l-2 border-indigo-500/50 pl-3">
-                    {generateSummary()}
-                  </p>
-                )}
-              </div>
-
-              {/* Dynamic Big Result with "Badge" style */}
-              <div className="relative z-10">
-                <div className="bg-slate-800 rounded-2xl p-6 border border-slate-700/50 flex flex-col items-start gap-1 shadow-inner">
-                  <span className="text-xs font-bold text-white uppercase tracking-wider opacity-90">{mainResultLabel}</span>
-                  <div className="text-4xl sm:text-5xl font-extrabold text-emerald-400 tracking-tight leading-none break-all sm:break-normal">
-                    <AnimatedCounter value={displayVal(mainResultValue)} />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* TABLE BLOCK: Taxes & Employer Costs */}
-            <div className="bg-white rounded-[2rem] border border-slate-200 shadow-sm overflow-hidden">
-              {/* Employee Taxes */}
-              <div className="divide-y divide-slate-100">
-                <div className="p-6">
-                  <TableRows>
-                    <TableRow label={vsaoiLabel} value={displayVal(results.vsaoiEmployee)} />
-                    <TableRow label={iinLabel} value={displayVal(results.iin)} />
-                  </TableRows>
-                </div>
-
-                {/* Reliefs Section (Distinct "Badge" Style) */}
-                <div className="bg-slate-50/80 p-4 border-t border-b border-slate-100">
-                  <div className="border border-dashed border-slate-300 rounded-xl p-4 bg-white/50">
-                    <div className="flex items-center gap-2 mb-3 text-slate-400">
-                      <TrendingDown size={14} aria-hidden="true" />
-                      <span className="text-[10px] font-bold uppercase tracking-wider">{t.reliefs_title}</span>
-                    </div>
-                    <TableRows>
-                      {results.nonTaxableMinApplied > 0 && <TableRow label={t.relief_min} value={displayVal(results.nonTaxableMinApplied)} isNeutral size="sm" />}
-                      {results.reliefDependents > 0 && <TableRow label={t.relief_dep} value={displayVal(results.reliefDependents)} isNeutral size="sm" />}
-                      {results.reliefDisability > 0 && <TableRow label={t.relief_dis} value={displayVal(results.reliefDisability)} isNeutral size="sm" />}
-                      {results.reliefRepressed > 0 && <TableRow label={t.relief_rep} value={displayVal(results.reliefRepressed)} isNeutral size="sm" />}
-                      {results.nonTaxableMinApplied === 0 && results.totalReliefsApplied === 0 && <span className="text-[10px] text-slate-400 italic pl-1">{t.no_reliefs}</span>}
-                    </TableRows>
-                  </div>
-                </div>
-
-                {/* Employer Costs */}
-                <div className="p-6">
-                  <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4">{t.employer_costs}</h3>
-                  <TableRows>
-                    <TableRow label={employerVsaoiLabel} value={displayVal(results.employerVsaoi)} isNeutral />
-                    <TableRow label={t.risk_duty} value={displayVal(results.riskDuty)} isNeutral />
-                    <div className="pt-3 border-t border-slate-100 mt-2">
-                      <TableRow label={t.total_cost} value={displayVal(results.totalEmployerCost)} isBold />
-                    </div>
-                  </TableRows>
-                </div>
-              </div>
-            </div>
-
-            {/* Warning Card for High Income (Moved Here) */}
-            {(results.gross * (period === 'monthly' ? 12 : 1)) > 200000 && (
-              <div className="bg-amber-50 border border-amber-200 rounded-[2rem] p-6 flex gap-4 text-amber-900 mt-auto">
-                <Info aria-hidden="true" className="shrink-0 text-amber-600 mt-0.5" size={20} />
-                <div>
-                  <h3 className="font-bold text-sm mb-1.5">{t.summary.warning_title}</h3>
-                  <p className="text-xs leading-relaxed opacity-90">{t.summary.warning_text}</p>
-                </div>
-              </div>
-            )}
+        {/* Compact result at the bottom of a phone screen once the big number has scrolled away. */}
+        {!resultOnScreen && (
+          <div className="sticky bottom-0 z-20 -mx-4 mt-auto flex items-baseline justify-between gap-3 border-t border-line bg-white px-4 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] pt-2.5 shadow-[0_-4px_16px_rgb(17_24_39/0.08)] wide:hidden">
+            <span className="text-[13px]">
+              {isGrossMode ? t.net : t.gross} {isYearly ? t.per_year : t.per_month}
+            </span>
+            <strong className="whitespace-nowrap text-xl font-extrabold tabular-nums">{formatMoney(mainValue)}</strong>
           </div>
-        </div>
+        )}
       </div>
       <Analytics />
       <SpeedInsights />
-    </div >
+    </div>
   );
 };
 

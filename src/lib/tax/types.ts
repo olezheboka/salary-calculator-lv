@@ -18,7 +18,14 @@ export type TaxRules = {
   disabilityRelief3: number;
   repressedRelief: number;
   specialNonTaxable: number;
+  // Average gross monthly wage (Central Statistical Bureau). A reference figure for the
+  // quick amounts and the year summary; it takes no part in the tax calculation.
+  avgWage: number;
+  avgWagePeriod: AvgWagePeriod;
 };
+
+// The period the average wage figure was published for.
+export type AvgWagePeriod = '2025' | '2026q3';
 
 export type TaxCalculationResult = {
   gross: number;

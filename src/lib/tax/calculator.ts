@@ -82,26 +82,39 @@ export function calculateTaxFromGross(
   };
 }
 
+// Finds the gross salary whose net equals the requested amount to the cent.
+// Net grows with gross, so a bisection narrows the answer down; the cents around it are then
+// checked one by one, because rounding of the two taxes can shift the match by a cent.
+// A whole-euro gross wins when it gives the same net.
 export function calculateGrossFromNet(
   targetNet: number,
   depCount: number,
   hasBook: boolean,
   input: TaxInput,
 ): TaxCalculationResult {
-  let low = targetNet;
-  let high = targetNet * 2.5;
-  let calculatedGross = 0;
+  const calc = (gross: number) => calculateTaxFromGross(gross, depCount, hasBook, input);
+  const safeNet = Math.max(0, targetNet || 0);
 
-  for (let iterations = 0; iterations < 25; iterations++) {
+  let low = safeNet;
+  let high = safeNet * 2.5;
+  for (let iterations = 0; iterations < 50; iterations++) {
     const mid = (low + high) / 2;
-    const res = calculateTaxFromGross(mid, depCount, hasBook, input);
-    if (Math.abs(res.net - targetNet) < 0.05) {
-      calculatedGross = mid;
-      break;
-    }
-    if (res.net < targetNet) low = mid;
+    if (calc(mid).net < safeNet) low = mid;
     else high = mid;
-    calculatedGross = mid;
   }
-  return calculateTaxFromGross(calculatedGross, depCount, hasBook, input);
+
+  const baseCents = Math.round(high * 100);
+  let best = calc(baseCents / 100);
+  let bestDiff = Math.abs(best.net - safeNet);
+  for (let offset = -3; offset <= 3; offset++) {
+    const candidate = calc((baseCents + offset) / 100);
+    const diff = Math.abs(candidate.net - safeNet);
+    if (diff < bestDiff - 1e-9) {
+      best = candidate;
+      bestDiff = diff;
+    }
+  }
+
+  const whole = calc(Math.round(best.gross));
+  return Math.abs(whole.net - safeNet) <= bestDiff + 1e-9 ? whole : best;
 }
