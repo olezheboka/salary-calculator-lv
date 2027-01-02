@@ -70,7 +70,11 @@ const SalaryCalculator = () => {
       repressed: isRepressed,
     });
     const newUrl = search ? `?${search}` : window.location.pathname;
-    window.history.replaceState(null, '', newUrl);
+    try {
+      window.history.replaceState(null, '', newUrl);
+    } catch {
+      // A sandboxed frame may refuse to change the address; the calculator works without it.
+    }
   }, [lang, year, mode, period, amount, dependents, taxBookSubmitted, pensionType, disabilityGroup, isRepressed]);
 
   useEffect(() => {
@@ -117,9 +121,12 @@ const SalaryCalculator = () => {
   if (isGrossMode) amountLabel = isYearly ? t.gross_salary_yearly : t.gross_salary_monthly;
   else amountLabel = isYearly ? t.net_salary_yearly : t.net_salary_monthly;
 
+  // The comparison with the previous year is shown for "gross to net" only. In the other
+  // direction the same change reads as "the gross salary is smaller", which looks like bad
+  // news although the net amount is the same.
   let delta: string | null = null;
-  if (previous) {
-    const difference = mainValue - (isGrossMode ? previous.net : previous.gross) * factor;
+  if (previous && isGrossMode) {
+    const difference = mainValue - previous.net * factor;
     if (Math.abs(difference) < 0.005) delta = t.delta_same(year - 1);
     else if (difference > 0) delta = t.delta_more(formatMoney(difference), year - 1);
     else delta = t.delta_less(formatMoney(-difference), year - 1);

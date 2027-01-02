@@ -37,9 +37,11 @@ export const YearBlock = ({ label, title, figures, children }: Props) => (
       {figures.map((figure) => {
         const Icon = figure.kind === 'wage' ? Users : figure.rose ? ArrowUpRight : Equal;
         return (
-          // On a very narrow screen the value moves under its label instead of pushing the card wider.
-          <div key={figure.label} className="flex flex-wrap items-baseline gap-x-2 text-sm">
-            <Icon size={16} aria-hidden="true" className="flex-none self-center text-accent" />
+          // The icon and the value sit on the first line of the label, so a label that wraps to two
+          // lines does not leave the icon hanging between them. On a very narrow screen the value
+          // moves under its label instead of pushing the card wider.
+          <div key={figure.label} className="flex flex-wrap items-start gap-x-2 text-sm">
+            <Icon size={16} aria-hidden="true" className="mt-0.5 flex-none text-accent" />
             <span className="min-w-0 flex-[1_1_7rem] text-ink-soft">
               {figure.label}
               {figure.source && <small className="block text-xs">{figure.source}</small>}
