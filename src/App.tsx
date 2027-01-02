@@ -31,6 +31,7 @@ import { ResultCard } from './components/ResultCard';
 import { Segmented } from './components/Segmented';
 import { SpecialConditions } from './components/SpecialConditions';
 import { YearBlock } from './components/YearBlock';
+import { YearPicker } from './components/YearPicker';
 
 const LANGS: Lang[] = ['lv', 'ru', 'en'];
 const CARD = 'grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-[18px] rounded-3xl bg-white p-5 shadow-card wide:p-7';
@@ -343,11 +344,13 @@ const SalaryCalculator = () => {
                 },
               ]}
             >
-              <Segmented
+              <YearPicker
                 label={t.a11y.year}
+                previousLabel={t.a11y.year_previous}
+                nextLabel={t.a11y.year_next}
+                years={SUPPORTED_YEARS}
                 value={year}
                 onChange={setYear}
-                options={SUPPORTED_YEARS.map((value) => ({ value, label: value }))}
               />
             </YearBlock>
           </section>
